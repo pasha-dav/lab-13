@@ -1,0 +1,125 @@
+@startuml task2-command
+title Завдання 2. Відкладені платежі — Command (Банк «Прут-Кредит»)
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam classFontSize 12
+skinparam nodesep 40
+skinparam ranksep 50
+
+interface PaymentCommand <<Command>> {
+  + getId() : String
+  + getTitle() : String
+  + getScheduledDate() : LocalDate
+  + execute() : void
+  + reverse() : void
+}
+
+class TransferCommand <<ConcreteCommand>> {
+  - id : String
+  - sourceAccount : BankAccount
+  - targetAccount : BankAccount
+  - amount : double
+  - scheduledDate : LocalDate
+  + TransferCommand(id, sourceAccount, targetAccount, amount, scheduledDate)
+  + getId() : String
+  + getTitle() : String
+  + getScheduledDate() : LocalDate
+  + execute() : void
+  + reverse() : void
+}
+
+class UtilityPaymentCommand <<ConcreteCommand>> {
+  - id : String
+  - account : BankAccount
+  - provider : String
+  - amount : double
+  - scheduledDate : LocalDate
+  + UtilityPaymentCommand(id, account, provider, amount, scheduledDate)
+  + getId() : String
+  + getTitle() : String
+  + getScheduledDate() : LocalDate
+  + execute() : void
+  + reverse() : void
+}
+
+class DepositTopUpCommand <<ConcreteCommand>> {
+  - id : String
+  - mainAccount : BankAccount
+  - depositAccount : BankAccount
+  - amount : double
+  - scheduledDate : LocalDate
+  + DepositTopUpCommand(id, mainAccount, depositAccount, amount, scheduledDate)
+  + getId() : String
+  + getTitle() : String
+  + getScheduledDate() : LocalDate
+  + execute() : void
+  + reverse() : void
+}
+
+class PaymentScheduler <<Invoker>> {
+  - pendingQueue : List<PaymentCommand>
+  - executedById : Map<String, PaymentCommand>
+  - journal : List<String>
+  + enqueue(command : PaymentCommand) : void
+  + cancelPending(commandId : String) : boolean
+  + executeDuePayments(currentDate : LocalDate) : void
+  + reverseExecuted(commandId : String) : void
+  + printQueueState(label : String) : void
+  + printJournal() : void
+}
+
+class BankAccount <<Receiver>> {
+  - iban : String
+  - balance : double
+  + BankAccount(iban : String, initialBalance : double)
+  + getIban() : String
+  + getBalance() : double
+  + withdraw(amount : double) : void
+  + deposit(amount : double) : void
+}
+
+class EventLogger <<Utility>> {
+  - {static} FMT : DateTimeFormatter
+  - {static} tick : int
+  + {static} log(source : String, event : String) : void
+  + {static} reset() : void
+}
+
+class Main <<Client>> {
+  + {static} main(args : String[]) : void
+  - {static} runTask1LoanApprovalScenario() : void
+  - {static} runTask2DeferredPaymentsScenario() : void
+}
+
+PaymentCommand <|.. TransferCommand
+PaymentCommand <|.. UtilityPaymentCommand
+PaymentCommand <|.. DepositTopUpCommand
+
+PaymentScheduler *-- "0..*" PaymentCommand : pendingQueue\n(черга очікування)
+PaymentScheduler o-- "0..*" PaymentCommand : executedById\n(виконані, для сторнування)
+
+TransferCommand "*" --> "2" BankAccount : source, target
+UtilityPaymentCommand "*" --> "1" BankAccount : account
+DepositTopUpCommand "*" --> "2" BankAccount : main, deposit
+
+PaymentScheduler ..> EventLogger : <<use>>
+TransferCommand ..> EventLogger : <<use>>
+UtilityPaymentCommand ..> EventLogger : <<use>>
+DepositTopUpCommand ..> EventLogger : <<use>>
+
+Main ..> PaymentScheduler : enqueue / cancelPending /\nexecuteDuePayments / reverseExecuted
+Main ..> PaymentCommand : створює команди
+Main ..> BankAccount : створює рахунки
+
+note right of PaymentScheduler
+  Invoker нічого не знає про конкретні платежі:
+  викликає лише execute() / reverse().
+  Платіж у черзі -> cancelPending() (без побічних ефектів).
+  Виконаний платіж -> reverseExecuted() -> reverse().
+end note
+
+note bottom of BankAccount
+  Receiver: єдине місце, де реально
+  змінюється баланс (withdraw / deposit)
+end note
+@enduml
