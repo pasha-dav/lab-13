@@ -1,0 +1,120 @@
+@startuml task1-chain-of-responsibility
+title Завдання 1. Погодження кредиту — Chain of Responsibility (Банк «Прут-Кредит»)
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam classFontSize 12
+skinparam nodesep 40
+skinparam ranksep 50
+
+abstract class ApprovalHandler <<Handler>> {
+  - next : ApprovalHandler
+  + setNext(next : ApprovalHandler) : ApprovalHandler
+  # getNext() : ApprovalHandler
+  + handle(request : LoanRequest) : void
+  # {abstract} getHandlerName() : String
+  # {abstract} canHandle(request : LoanRequest) : boolean
+  # {abstract} process(request : LoanRequest) : void
+}
+
+class CreditManagerHandler <<ConcreteHandler>> {
+  - maxAmount : double
+  + CreditManagerHandler(maxAmount : double)
+  # getHandlerName() : String
+  # canHandle(request : LoanRequest) : boolean
+  # process(request : LoanRequest) : void
+}
+
+class BranchManagerHandler <<ConcreteHandler>> {
+  - maxAmount : double
+  + BranchManagerHandler(maxAmount : double)
+  # getHandlerName() : String
+  # canHandle(request : LoanRequest) : boolean
+  # process(request : LoanRequest) : void
+}
+
+class CreditCommitteeHandler <<ConcreteHandler>> {
+  - maxAmount : double
+  + CreditCommitteeHandler(maxAmount : double)
+  # getHandlerName() : String
+  # canHandle(request : LoanRequest) : boolean
+  # process(request : LoanRequest) : void
+}
+
+class BoardHandler <<ConcreteHandler>> {
+  # getHandlerName() : String
+  # canHandle(request : LoanRequest) : boolean
+  # process(request : LoanRequest) : void
+}
+
+class SecurityServiceHandler <<ConcreteHandler>> {
+  - thresholdAmount : double
+  + SecurityServiceHandler(thresholdAmount : double)
+  + handle(request : LoanRequest) : void
+  # getHandlerName() : String
+  # canHandle(request : LoanRequest) : boolean
+  # process(request : LoanRequest) : void
+}
+
+class LoanRequest <<Request>> {
+  - id : String
+  - clientName : String
+  - amount : double
+  - securityChecked : boolean
+  - approved : boolean
+  - approvedBy : String
+  + LoanRequest(id : String, clientName : String, amount : double)
+  + getId() : String
+  + getClientName() : String
+  + getAmount() : double
+  + isSecurityChecked() : boolean
+  + setSecurityChecked(securityChecked : boolean) : void
+  + isApproved() : boolean
+  + getApprovedBy() : String
+  + markApproved(approver : String) : void
+  + toString() : String
+}
+
+class EventLogger <<Utility>> {
+  - {static} FMT : DateTimeFormatter
+  - {static} tick : int
+  + {static} log(source : String, event : String) : void
+  + {static} reset() : void
+}
+
+class Main <<Client>> {
+  + {static} main(args : String[]) : void
+  - {static} runTask1LoanApprovalScenario() : void
+  - {static} runTask2DeferredPaymentsScenario() : void
+}
+
+ApprovalHandler <|-- CreditManagerHandler
+ApprovalHandler <|-- BranchManagerHandler
+ApprovalHandler <|-- CreditCommitteeHandler
+ApprovalHandler <|-- BoardHandler
+ApprovalHandler <|-- SecurityServiceHandler
+
+ApprovalHandler "0..1" o-- "next 0..1" ApprovalHandler : наступна ланка\nланцюга
+
+ApprovalHandler ..> LoanRequest : <<use>>
+ApprovalHandler ..> EventLogger : <<use>>
+SecurityServiceHandler ..> LoanRequest : <<use>> (setSecurityChecked)
+Main ..> ApprovalHandler : будує ланцюг\nі викликає handle()
+Main ..> LoanRequest : створює заявки
+
+note right of ApprovalHandler
+  Шаблонний метод handle():
+  canHandle() == true  -> process()
+  інакше -> next.handle(request)
+  next == null -> «не погоджена»
+end note
+
+note bottom of SecurityServiceHandler
+  Не термінальна ланка: ставить прапорець
+  securityChecked і ЗАВЖДИ передає далі.
+  Додається без змін в існуючих класах.
+end note
+
+note bottom of BoardHandler
+  Остання ланка: canHandle() завжди true
+end note
+@enduml
